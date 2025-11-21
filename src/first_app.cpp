@@ -89,7 +89,8 @@ namespace ce
 
 	void FirstApp::createPipeline()
 	{
-		//auto pipelineConfig = CePipeline::defaultPipelineConfig(swapChain->width(), swapChain->height());
+		assert(swapChain != nullptr && "Cannot create pipeline before swap chain");
+		assert(pipelineLayout != nullptr && "Cannot create pipeline before pipeline layout");
 		PipelineConfigInfo pipelineConfig{};
 		CePipeline::defaultPipelineConfigInfo(pipelineConfig);
 		pipelineConfig.renderPass = swapChain->getRenderPass();
@@ -118,6 +119,12 @@ namespace ce
 		}
 	}
 
+	void FirstApp::freeCommandBuffers()
+	{
+		vkFreeCommandBuffers(ceDevice.device(), ceDevice.getCommandPool(), static_cast<uint32_t>(commandBuffers.size()), commandBuffers.data());
+		commandBuffers.clear();
+	}
+
 	void FirstApp::recreateSwapChain()
 	{
 		VkExtent2D extent = ceWindow.getExtent();
@@ -133,6 +140,24 @@ namespace ce
 		swapChain = nullptr;
 		//Avant de creer une nouvelle swapchain
 		swapChain = std::make_unique<CeSwapChain>(ceDevice, extent);
+
+		if(swapChain == nullptr)
+		{
+			swapChain = std::make_unique<CeSwapChain>(ceDevice, extent);
+		}
+		else
+		{
+			swapChain = std::make_unique<CeSwapChain>(ceDevice, extent, std::move(swapChain));
+			if(swapChain->imageCount() != commandBuffers.size())
+			{
+				freeCommandBuffers();
+				createCommandBuffers();
+			}
+		}
+
+		//TODO: Optimisation future
+		//Vérifier si la nouvelle render pass est compatible avec le pipeline et, si c'est le cas, ne pas call createPipeline()
+		//Le gars a link de la documentation sur ça dans l'épisode 8 mais ngl j'espère qu'il va le faire j'ai vrm la flemme de check ça
 		createPipeline();
 	}
 
@@ -163,6 +188,17 @@ namespace ce
 			renderPassInfo.pClearValues = clearValues.data();
 
 			vkCmdBeginRenderPass(commandBuffers[imageIndex], &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
+
+			VkViewport viewport{};
+			viewport.x = 0.0f;
+			viewport.y = 0.0f;
+			viewport.width = static_cast<float>(swapChain->getSwapChainExtent().width);
+			viewport.height = static_cast<float>(swapChain->getSwapChainExtent().height);
+			viewport.minDepth = 0.0f;
+			viewport.maxDepth = 1.0f;
+			VkRect2D scissor{{0, 0}, swapChain->getSwapChainExtent()};
+			vkCmdSetViewport(commandBuffers[imageIndex], 0, 1, &viewport);
+			vkCmdSetScissor(commandBuffers[imageIndex], 0, 1, &scissor);
 			
 			cePipeline->bind(commandBuffers[imageIndex]);
 			ceModel->bind(commandBuffers[imageIndex]);

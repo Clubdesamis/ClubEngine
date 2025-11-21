@@ -6,6 +6,7 @@
 #include <vulkan/vulkan.h>
 
 // std lib headers
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -15,7 +16,8 @@ class CeSwapChain {
  public:
   static constexpr int MAX_FRAMES_IN_FLIGHT = 2;
 
-  CeSwapChain(CeDevice &deviceRef, VkExtent2D windowExtent);
+  CeSwapChain(CeDevice& deviceRef, VkExtent2D windowExtent);
+  CeSwapChain(CeDevice& deviceRef, VkExtent2D windowExtent, std::shared_ptr<CeSwapChain> previous);
   ~CeSwapChain();
 
   CeSwapChain(const CeSwapChain &) = delete;
@@ -40,6 +42,7 @@ class CeSwapChain {
   VkResult submitCommandBuffers(const VkCommandBuffer *buffers, uint32_t *imageIndex);
 
  private:
+  void init();
   void createSwapChain();
   void createImageViews();
   void createDepthResources();
@@ -70,6 +73,7 @@ class CeSwapChain {
   VkExtent2D windowExtent;
 
   VkSwapchainKHR swapChain;
+  std::shared_ptr<CeSwapChain> oldSwapChain;
 
   std::vector<VkSemaphore> imageAvailableSemaphores;
   std::vector<VkSemaphore> renderFinishedSemaphores;

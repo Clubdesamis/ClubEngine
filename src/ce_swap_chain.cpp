@@ -12,13 +12,28 @@
 namespace ce {
 
 CeSwapChain::CeSwapChain(CeDevice &deviceRef, VkExtent2D extent)
-    : device{deviceRef}, windowExtent{extent} {
-  createSwapChain();
-  createImageViews();
-  createRenderPass();
-  createDepthResources();
-  createFramebuffers();
-  createSyncObjects();
+    : device{deviceRef}, windowExtent{extent} 
+{
+	init();
+}
+
+CeSwapChain::CeSwapChain(CeDevice& deviceRef, VkExtent2D extent, std::shared_ptr<CeSwapChain> previous)
+    : device{deviceRef}, windowExtent{extent}, oldSwapChain{previous}
+{
+	init();
+	//Nettoyer la vieille swapchain puisqu'elle n'est plus necessaire
+	//Si un shared_ptr n'est plus référencé, il est freed, c'est pour ça qu'ici on set à nullptr au lieu de delete
+	oldSwapChain = nullptr;
+}
+
+void CeSwapChain::init()
+{
+	createSwapChain();
+	createImageViews();
+	createRenderPass();
+	createDepthResources();
+	createFramebuffers();
+	createSyncObjects();
 }
 
 CeSwapChain::~CeSwapChain() {
@@ -162,7 +177,7 @@ void CeSwapChain::createSwapChain() {
   createInfo.presentMode = presentMode;
   createInfo.clipped = VK_TRUE;
 
-  createInfo.oldSwapchain = VK_NULL_HANDLE;
+  createInfo.oldSwapchain = oldSwapChain == nullptr ? VK_NULL_HANDLE : oldSwapChain->swapChain;
 
   if (vkCreateSwapchainKHR(device.device(), &createInfo, nullptr, &swapChain) != VK_SUCCESS) {
     throw std::runtime_error("failed to create swap chain!");
